@@ -37,7 +37,7 @@ view(sample_details[, 12]) #the one with row 12 is actually comments though it s
 sample_info <- sample_details %>%
   select(
     customer_id = 3,
-    comment = 11
+    comment = 12
   ) %>%
   slice(-(1:10)) %>% #Remove rows 1 through 10 (Keep rows 11 onwards. Row 10 = header) Remove the junk/header rows at the top
   filter(!is.na(customer_id)) #Keep only rows where customer_id is NOT missing. Remove blank rows.

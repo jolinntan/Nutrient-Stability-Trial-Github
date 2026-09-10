@@ -5,7 +5,7 @@ install.packages("openxlsx")
 library(openxlsx)
 
 # Read in your data, change out the sites!
-file <- "26-0419-F-V1 (Yarraphinni).xlsx"
+file <- "26-0419-F-V2 (Yarraphinni).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2

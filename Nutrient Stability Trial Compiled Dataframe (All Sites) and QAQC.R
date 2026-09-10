@@ -14,25 +14,68 @@ all_sites <- bind_rows(
   finalyarra
 )
 
-View(all_sites)
+#separate out all the sample_desc from T=0,1 to 2 columns, 1. Holding Time 2. Triplicate Number
+all_sites <- all_sites %>%
+  mutate(
+    
+    # Extract holding time in hours
+    holding_time = as.numeric(
+      str_extract(sample_desc, "(?<=T=)\\d+")
+    ),
+    
+    # Extract triplicate number
+    triplicate = as.numeric(
+      str_extract(sample_desc, "(?<=,)\\d+")
+    )
+    
+  )
+
+#Filter out the 7 analytes I care about doing analysis on from all_sites
+
+all_sites <- all_sites %>%
+  filter(
+    component %in% c(
+      "NOX-N",
+      "PO4-P",
+      "NH4-N",
+      "TKN",
+      "TKP",
+      "DKN",
+      "DKP"
+    ),
+    !is.na(holding_time),
+    !is.na(triplicate)
+  ) %>%
+  mutate(
+    concentration = as.numeric(concentration),
+    pql = as.numeric(pql),
+    uncertainty = as.numeric(uncertainty)
+  )
+
+view(all_sites)
 
 
 #start QAQC 
 
 #STEP 1: Check PQL.. 
-#if sample conc < PQL divide by 2.. (lab can detect its present but dont know how much) 
 #if sample conc > PQL dont need to do anything (the lab was able to detect and quantify with confidence)
+# A sample concentration is divided by 2 if:
+# 1. concentration < PQL OR
+# 2. result_operator is "<"
 
 all_sites <- all_sites %>%
   mutate(
+    
     qa_qc_pql_check = case_when(
       
-      sample_desc %in% c( #Every row that is not one of these four QA/QC samples is treated as a sample and gets checked for PQL
+      sample_desc %in% c( #ignore qa qc samples
         "Grab",
         "Field Blank",
         "Transport Blank",
         "QC Spike"
       ) ~ "QA/QC - excluded",
+      
+      result_operator == "<" ~ "< Operator - divided by 2",
       
       concentration < pql ~ "Below PQL - divided by 2",
       
@@ -41,7 +84,7 @@ all_sites <- all_sites %>%
       TRUE ~ "Check"
     ),
     
-    pql_newlychecked_concentration = case_when( #this will create a new column of conc values that have been checked and divided by 2 if they had to be.. work on this column onwards
+    final_concentration = case_when(
       
       sample_desc %in% c(
         "Grab",
@@ -49,6 +92,8 @@ all_sites <- all_sites %>%
         "Transport Blank",
         "QC Spike"
       ) ~ concentration,
+      
+      result_operator == "<" ~ concentration / 2,
       
       concentration < pql ~ concentration / 2,
       
@@ -59,6 +104,7 @@ all_sites <- all_sites %>%
 table(all_sites$qa_qc_pql_check)
 
 view(all_sites)
+
 
 #STEP 2: checking blanks for contamination (field and transport blanks)
 #For every Field/Transport Blank row, it asks: Is concentration ≤ 2 × PQL? YES → PASS.. NO  → FAIL
@@ -165,8 +211,6 @@ all_sites <- all_sites %>%
   ) %>%
   select(-target_value)
 
-view(all_sites)
-
 # Check for failed QC spikes
 all_sites %>%
   filter(grepl("FAIL", qc_spike))
@@ -245,8 +289,5 @@ view(total_dissolved_qc)
 total_dissolved_qc %>%
   filter(TKN_DKN_qc == "FAIL")
 
-#check for all the different non numerics in the concentration column 
-unique(all_sites$concentration[grepl("[^0-9]", all_sites$concentration)])
-str(all_sites)
-
+view(all_sites)
 
