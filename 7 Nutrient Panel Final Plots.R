@@ -1,3 +1,13 @@
+# a good practice is to load required packages at the start of every script
+# so others know what packages are used
+
+# read the all_sites data you save from Nutrient Stability Trial Compiled Dataframe (All Sites) and QAQC
+
+# you can use ctrl + shift + R to create a section for each site
+# Section in the script helps to navigate in your case
+
+# Brisbane River ----------------------------------------------------------
+
 #Brisbane River 
 
 #plot the final graph

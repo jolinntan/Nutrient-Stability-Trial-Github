@@ -146,7 +146,6 @@ all_sites <- all_sites %>%
   )
 
 #list out all the failed blanks from my data frame
-
 all_sites %>%
   filter(grepl("FAIL", blank_qc))
 
@@ -283,7 +282,7 @@ total_dissolved_qc <- all_sites %>%
     )
   )
 
-view(total_dissolved_qc)
+view(total_dissolved_qc) # you can also save this dataframe if it's needed
 
 #check for fails
 total_dissolved_qc %>%
@@ -291,3 +290,6 @@ total_dissolved_qc %>%
 
 view(all_sites)
 
+# Cheng: save the final dataframe (all_sites in this case), so you won't need to
+# rerun the script to run CoV script
+write.csv(all_sites, "all_sites.csv")
