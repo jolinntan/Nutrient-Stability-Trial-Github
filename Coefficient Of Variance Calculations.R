@@ -1,3 +1,8 @@
+# a good practice is to load required packages at the start of every script
+# so others know what packages are used
+
+# read the all_sites data you save from Nutrient Stability Trial Compiled Dataframe (All Sites) and QAQC
+
 #create new dataframe for CV calcuations
 
 cv_data <- all_sites %>%
@@ -63,6 +68,7 @@ ggplot(
   geom_text(
     aes(label = paste0(round(CV, 1), "%"))
   ) +
+  scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   labs(
     x = "Nutrient",
     y = "Site",
@@ -104,6 +110,7 @@ ggplot(
   geom_text(
     aes(label = paste0(round(CV, 1), "%"))
   ) +
+  scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   labs(
     x = "Nutrient",
     y = "Holding Time (hours)",
@@ -161,6 +168,7 @@ ggplot(
   geom_text(
     aes(label = paste0(round(CV, 1), "%"))
   ) +
+  scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   facet_wrap(~ site) + #put all 5 sites into one figure
   labs(
     x = "Nutrient",
