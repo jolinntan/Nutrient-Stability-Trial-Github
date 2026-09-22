@@ -1,8 +1,18 @@
-#Brisbane River 
+rm(list = ls())
+library(tidyverse)
+library(ggplot2)
+
+
+# read the all_sites data you save from Nutrient Stability Trial Compiled Dataframe (All Sites) and QAQC
+
+# Brisbane River ----------------------------------------------------------
 
 #plot the final graph
   
 # Pull out Brisbane River + 7 analytes I care about
+
+
+
   brisbane_plot <- cv_data %>%
     filter(
       site == "brisbane river",
@@ -114,26 +124,9 @@
       subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
     ) +
     theme_minimal() # apply the ggplot minimal theme, generate a clean scientific-looking graph.
-  
 
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  #coochin
+  #coochin  ----------------------------------------------------------
   
   #plot the final graph
   
@@ -246,20 +239,9 @@ coochin_plot <- coochin_plot %>%
       subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
     ) +
     theme_minimal() 
-
-
-
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  #coochinspike
+  #coochinspike  ----------------------------------------------------------
   
   
   #plot the final graph
@@ -375,22 +357,7 @@ coochin_plot <- coochin_plot %>%
     theme_minimal() 
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  #enoggera
+  #enoggera  ----------------------------------------------------------
   
   
   #plot the final graph
@@ -506,22 +473,7 @@ coochin_plot <- coochin_plot %>%
     theme_minimal() 
   
   
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  #yarra 
+  #yarra  ----------------------------------------------------------
   
   
   #plot the final graph
@@ -635,26 +587,9 @@ yarra_plot <- cv_data %>%
       subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
     ) +
     theme_minimal() 
-
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
-  
   
     
-  #milli q 
+  #milli q  ----------------------------------------------------------
   
   #plot the final graph
   

@@ -1,6 +1,6 @@
-#create new dataframe for CV calcuations
+#create new dataframe for CV (Coefficient of Variance) calcuations, pick out what columns i need from all_sites
 
-cv_data <- all_sites %>%
+cv_data <- all_sites %>% 
   select(
     site,
     customer_id,
@@ -22,11 +22,11 @@ cv_nutrient <- cv_data %>%
     
     mean = mean(final_concentration, na.rm = TRUE), #calculate the mean for EACH type of nutrient 
     
-    sd = sd(final_concentration, na.rm = TRUE),
+    sd = sd(final_concentration, na.rm = TRUE), #calculate the SD for EACH type of nutrient
     
     CV = (sd / mean) * 100,
     
-    .groups = "drop"
+    .groups = "drop" #remove the grouping after it finishes calculating my summary statistics
   )
 
 view(cv_nutrient)
@@ -59,10 +59,10 @@ ggplot(
     fill = CV
   )
 ) +
-  geom_tile() +
+  geom_tile() + #geom_tile tells it its a heat map were making
   geom_text(
     aes(label = paste0(round(CV, 1), "%"))
-  ) +
+  ) + scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   labs(
     x = "Nutrient",
     y = "Site",
@@ -103,7 +103,7 @@ ggplot(
   geom_tile() +
   geom_text(
     aes(label = paste0(round(CV, 1), "%"))
-  ) +
+  ) + scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   labs(
     x = "Nutrient",
     y = "Holding Time (hours)",
@@ -111,6 +111,8 @@ ggplot(
     title = "Coefficient of Variation by Holding Time and Nutrient"
   ) +
   theme_minimal()
+
+ 
 
 #STEP 4: Does triplicate variability change with holding time at each site for each nutrient?
 
@@ -162,6 +164,7 @@ ggplot(
     aes(label = paste0(round(CV, 1), "%"))
   ) +
   facet_wrap(~ site) + #put all 5 sites into one figure
+ scale_fill_distiller(palette = "Blues", direction = 1) + # reverse the darkness
   labs(
     x = "Nutrient",
     y = "Holding Time (hours)",
