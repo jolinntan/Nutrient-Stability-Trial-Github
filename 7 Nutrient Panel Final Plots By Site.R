@@ -2,6 +2,12 @@ rm(list = ls())
 library(tidyverse)
 library(ggplot2)
 
+#ensure that cv_data is already filtered out the "Passed" concentrations that are >5PQL from "Coefficient Of Variance Calculations" tab 
+
+cv_data <- cv_data_qaqc %>%
+  filter(cv_qaqc == "PASS")
+
+view(cv_data)
 
 # read the all_sites data you save from Nutrient Stability Trial Compiled Dataframe (All Sites) and QAQC
 
@@ -9,7 +15,7 @@ library(ggplot2)
 
 #plot the final graph
   
-# Pull out Brisbane River + 7 analytes I care about
+# Pull out Brisbane River + 5 analytes I care about
 
 
 
@@ -20,9 +26,7 @@ library(ggplot2)
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )
@@ -104,7 +108,7 @@ library(ggplot2)
     facet_wrap( # Create a separate panel for each type of nutrient
       ~ component,# Make one graph for each component
       scales = "free", #Each nutrient graph will have its own y-axis and x-axis
-      ncol = 3 #3 columns to display the panels
+      ncol = 4 # columns to display the panels
     ) +
     scale_x_continuous( #how to display the x axis
       breaks = log1p(c( #where to put the tick marks on the x axis however note the newly logged values hence log1p 
@@ -138,9 +142,7 @@ library(ggplot2)
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )
@@ -254,9 +256,7 @@ coochin_plot <- coochin_plot %>%
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )
@@ -370,9 +370,7 @@ coochin_plot <- coochin_plot %>%
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )
@@ -486,9 +484,7 @@ yarra_plot <- cv_data %>%
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )
@@ -601,9 +597,7 @@ yarra_plot <- cv_data %>%
         "NOX-N",
         "PO4-P",
         "NH4-N",
-        "TKN",
         "TKP",
-        "DKN",
         "DKP"
       )
     )

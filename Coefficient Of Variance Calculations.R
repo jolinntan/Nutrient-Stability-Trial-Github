@@ -13,6 +13,47 @@ cv_data <- all_sites %>%
     pql
   )
 
+# QA/QC FILTER FOR CV ANALYSIS
+
+# PASS = final concentration >= 5 × PQL
+# FAIL = final concentration < 5 × PQL
+
+# Only PASS samples will be used for CV calculations and included in heat maps.
+
+cv_data_qaqc <- cv_data %>%
+  mutate(
+    threshold_5xPQL = 5 * pql,
+    
+    cv_qaqc = if_else(
+      final_concentration >= threshold_5xPQL,
+      "PASS",
+      "FAIL"
+    )
+  )
+
+#how many concentrations passed or failed the 5XPQL rule
+table(cv_data_qaqc$cv_qaqc, useNA = "ifany")
+
+#create a table to show exactly which failed (concentrations that are <5XPQL which will be excluded from CV analysis) (may want to keep this table in my appendix)
+failed_samples <- cv_data_qaqc %>%
+  filter(cv_qaqc == "FAIL") %>%
+  select(
+    site,
+    component,
+    holding_time,
+    triplicate,
+    final_concentration,
+    pql,
+    threshold_5xPQL,
+    cv_qaqc
+  )
+
+View(failed_samples)
+
+#filter out only the "passed" concentrations which will be included in the CV analysis 
+cv_data <- cv_data_qaqc %>%
+  filter(cv_qaqc == "PASS")
+
 #STEP 1 : is one nutrient more variable than the other nutrients across the entire dataset?
 
 cv_nutrient <- cv_data %>%
@@ -32,6 +73,8 @@ cv_nutrient <- cv_data %>%
 view(cv_nutrient)
 
 #STEP 2 : Which sites show greater variability for each nutrient?
+
+view(cv_data)
 
 cv_site_nutrient <- cv_data %>%
   group_by(site, component) %>%
@@ -172,3 +215,35 @@ ggplot(
     title = "Triplicate CV Across Holding Time, Nutrient and Site"
   ) +
   theme_minimal()
+
+
+#try a line graph
+ggplot(
+  cv_site_holding_nutrient,
+  aes(
+    x = holding_time,
+    y = CV,
+    group = component,
+    colour = component
+  )
+) +
+  geom_line(
+    linewidth = 0.8,
+    na.rm = TRUE
+  ) +
+  geom_point(
+    size = 2.5,
+    na.rm = TRUE
+  ) +
+  facet_wrap(~ site) +
+  labs(
+    x = "Holding Time (hours)",
+    y = "Coefficient of Variation (CV, %)",
+    colour = "Nutrient",
+    title = "Coefficient of Variation Across Holding Time"
+  ) +
+  theme_minimal() +
+  theme(
+    legend.position = "bottom"
+  )
+

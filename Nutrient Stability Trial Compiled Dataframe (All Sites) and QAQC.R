@@ -5,13 +5,15 @@ finalcoochin <- readRDS("finalcoochin.rds")
 finalcs <- readRDS("finalcs.rds")
 finalenog <- readRDS("finalenog.rds")
 finalyarra <- readRDS("finalyarra.rds")
+finalmilliq <- readRDS("finalmilliq.rds")
 
 all_sites <- bind_rows(
   finalbris,
   finalcoochin,
   finalcs,
   finalenog,
-  finalyarra
+  finalyarra,
+  finalmilliq
 )
 
 #separate out all the sample_desc from T=0,1 to 2 columns, 1. Holding Time 2. Triplicate Number
@@ -30,7 +32,7 @@ all_sites <- all_sites %>%
     
   )
 
-#Filter out the 7 analytes I care about doing analysis on from all_sites
+#Filter out the 5 analytes I care about doing analysis on from all_sites (note we are taking out DKN and TKN)
 
 all_sites <- all_sites %>%
   filter(
@@ -38,9 +40,7 @@ all_sites <- all_sites %>%
       "NOX-N",
       "PO4-P",
       "NH4-N",
-      "TKN",
       "TKP",
-      "DKN",
       "DKP"
     ),
     !is.na(holding_time),
@@ -53,6 +53,11 @@ all_sites <- all_sites %>%
   )
 
 view(all_sites)
+
+#check and ensure all samples accounted for (should have n= 273 (3 triplicates, 13 time points, 7 analytes))
+all_sites %>%
+  filter(!is.na(concentration)) %>%
+  count(site)
 
 
 #start QAQC 
@@ -221,7 +226,7 @@ all_sites %>%
 
 total_dissolved_qc <- all_sites %>%
   filter(
-    component %in% c("TKN", "DKN", "TKP", "DKP"),
+    component %in% c("TKP", "DKP"),
     !sample_desc %in% c( #exclude all the qa qc bottle samples
       "Grab",
       "Transport Blank",
@@ -261,16 +266,6 @@ total_dissolved_qc <- all_sites %>%
   
   mutate(
     
-    # TKN vs DKN
-    TKN_DKN_qc = case_when(
-      is.na(concentration_TKN) |
-        is.na(concentration_DKN) ~ NA_character_,
-      
-      upper_limit_TKN >= lower_limit_DKN ~ "PASS",
-      
-      TRUE ~ "FAIL"
-    ),
-    
     
     # TKP vs DKP
     TKP_DKP_qc = case_when(
@@ -285,9 +280,7 @@ total_dissolved_qc <- all_sites %>%
 
 view(total_dissolved_qc)
 
-#check for fails
-total_dissolved_qc %>%
-  filter(TKN_DKN_qc == "FAIL")
-
 view(all_sites)
+
+
 
