@@ -1,4 +1,7 @@
 library(tidyverse)
+library(ggplot2)
+library(readxl)
+library(openxlsx)
 
 finalbris <- readRDS("finalbris.rds")
 finalcoochin <- readRDS("finalcoochin.rds")
@@ -41,7 +44,9 @@ all_sites <- all_sites %>%
       "PO4-P",
       "NH4-N",
       "TKP",
-      "DKP"
+      "DKP",
+      "TKN",
+      "DKN"
     ),
     !is.na(holding_time),
     !is.na(triplicate)
@@ -54,7 +59,7 @@ all_sites <- all_sites %>%
 
 view(all_sites)
 
-#check and ensure all samples accounted for (should have n= 273 (3 triplicates, 13 time points, 7 analytes))
+#check and ensure all samples accounted for (should have n= 195 (3 triplicates, 13 time points, 5 analytes))
 all_sites %>%
   filter(!is.na(concentration)) %>%
   count(site)
@@ -280,7 +285,82 @@ total_dissolved_qc <- all_sites %>%
 
 view(total_dissolved_qc)
 
+#list out all the failed DKP and TKP
+TKP_DKP_failed <- total_dissolved_qc %>%
+  filter(TKP_DKP_qc == "FAIL") %>%
+  select(
+    site,
+    customer_id,
+    sample_desc,
+    concentration_TKP,
+    uncertainty_TKP,
+    lower_limit_TKP,
+    upper_limit_TKP,
+    concentration_DKP,
+    uncertainty_DKP,
+    lower_limit_DKP,
+    upper_limit_DKP,
+    TKP_DKP_qc
+  )
+
+View(TKP_DKP_failed)
+
+#save as excel file to put in appendix?
+write.xlsx(
+  TKP_DKP_failed,
+  file = "~/Documents/TKP_DKP_Failed_QAQC.xlsx",
+  overwrite = TRUE
+)
+
 view(all_sites)
 
 
 
+#export to excel sheet all_sites for easy viewing
+
+all_sites_export <- all_sites %>%
+  
+  select(
+    site,
+    holding_time,
+    customer_id,
+    sample_desc,
+    component,
+    concentration
+  ) %>%
+  
+  pivot_wider(
+    names_from = component,
+    values_from = concentration
+  ) %>%
+  
+  select(
+    site,
+    holding_time,
+    customer_id,
+    sample_desc,
+    any_of(c(
+      "NOX-N",
+      "PO4-P",
+      "NH4-N",
+      "TKN",
+      "TKP",
+      "DKN",
+      "DKP"
+    ))
+  ) %>%
+  
+  arrange(
+    site,
+    holding_time,
+    customer_id
+  )
+
+View(all_sites_export)
+
+
+write.xlsx(
+  all_sites_export,
+  "~/Documents/All_Sites_Nutrient_Data_Neat.xlsx",
+  overwrite = TRUE
+)

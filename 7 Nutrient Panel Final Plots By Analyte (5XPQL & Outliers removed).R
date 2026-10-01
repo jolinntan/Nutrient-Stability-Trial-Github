@@ -76,6 +76,8 @@ triplicate_failed <- cv_data_triplicate_qaqc %>%
     holding_time,
     triplicate,
     final_concentration,
+    lower_uncertainty,
+    upper_uncertainty,
     triplicate_qaqc
   ) %>%
   arrange(
@@ -87,6 +89,13 @@ triplicate_failed <- cv_data_triplicate_qaqc %>%
 
 View(triplicate_failed)
 
+#save table as excel to put in appendix
+write.xlsx(
+  triplicate_failed,
+  file = "~/Desktop/Triplicate_Failed_QAQC.xlsx",
+  overwrite = TRUE
+)
+
 
 #REMOVE all of failed triplicates from the main data set
 cv_data_clean <- cv_data_triplicate_qaqc %>%
@@ -94,6 +103,7 @@ cv_data_clean <- cv_data_triplicate_qaqc %>%
 
 all_plot <- cv_data_clean 
 
+view(cv_data_clean)
 
 #start plotting the graph
 
@@ -208,9 +218,6 @@ ggplot(
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
   theme_minimal()
-
-
-
 
 
 # NH4-N ----------------------------------------------------------
@@ -436,12 +443,6 @@ ggplot(
   theme_minimal()
 
 
-
-
-
-
-
-
 # DKP ----------------------------------------------------------
 
 ggplot(
@@ -511,4 +512,8 @@ ggplot(
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
   theme_minimal()
+
+
+
+
 
