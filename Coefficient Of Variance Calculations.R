@@ -1,10 +1,8 @@
 #create new dataframe for CV (Coefficient of Variance) calcuations, pick out what columns i need from all_sites
 
-cv_data <- all_sites %>% 
+cv_data <- all_sites_triplicate_qaqc_pass %>% 
   select(
     site,
-    customer_id,
-    sample_desc,
     holding_time,
     triplicate,
     component,
@@ -12,6 +10,7 @@ cv_data <- all_sites %>%
     uncertainty,
     pql
   )
+
 
 # QA/QC FILTER FOR CV ANALYSIS
 

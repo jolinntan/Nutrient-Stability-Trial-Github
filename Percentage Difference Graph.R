@@ -4,7 +4,7 @@ library(ggplot2)
 
 #create new dataframe for percentage difference
 
-percentage_data <- all_sites %>% 
+percentage_data <- all_sites_triplicate_qaqc_pass %>% 
   select(
     site,
     holding_time,
@@ -14,67 +14,6 @@ percentage_data <- all_sites %>%
     pql,
     uncertainty
   )
-
-# remove triplicate outliers  ---------------------------------------------
-
-# Calculate the uncertainty range for every individual concentration
-percentage_triplicate_qaqc <- percentage_data %>%
-  mutate(
-    lower_uncertainty = final_concentration -
-      final_concentration * uncertainty / 100,
-    
-    upper_uncertainty = final_concentration +
-      final_concentration * uncertainty / 100
-  ) %>%
-  
-  # Each group = one site's one analyte at one holding time
-  group_by(site, component, holding_time) %>%
-  
-  mutate(
-    
-    # Check whether each concentration overlaps with
-    # at least ONE of the other two triplicates
-    triplicate_overlap = purrr::map_lgl(
-      seq_along(final_concentration),
-      function(i) {
-        
-        # The other triplicates
-        other_indices <- setdiff(
-          seq_along(final_concentration),
-          i
-        )
-        
-        # Does this concentration's uncertainty range
-        # overlap with either of the other ranges?
-        any(
-          lower_uncertainty[i] <=
-            upper_uncertainty[other_indices] &
-            upper_uncertainty[i] >=
-            lower_uncertainty[other_indices]
-        )
-      }
-    ),
-    
-    # PASS = overlaps with at least one other triplicate
-    # FAIL = overlaps with neither other triplicate
-    triplicate_qaqc = if_else(
-      triplicate_overlap,
-      "PASS",
-      "FAIL"
-    )
-  ) %>%
-  
-  ungroup()
-
-
-# Remove failed triplicates from the main dataset
-percentage_data <- percentage_triplicate_qaqc %>%
-  filter(triplicate_qaqc == "PASS")
-
-percentage_data_fail <- percentage_triplicate_qaqc %>%
-  filter(triplicate_qaqc == "FAIL")
-
-view(percentage_data_fail) #appendix?
 
 
 # separate out the PASS (conc >= 5pql) and FAIL (conc < 5pql) for plotting 
@@ -90,26 +29,48 @@ percentage_pql_qaqc <- percentage_data %>%
     )
   )
 
+percentage_pql_qaqc_fail <- percentage_pql_qaqc %>%
+  filter(pql_qaqc == "FAIL")
+
+view(percentage_pql_qaqc_fail) #appendix?
+
 # Keep ALL values so they can be plotted as solid (PASS) or dotted lines (FAIL)
 
 
-# NH4-N -------------------------------------------------------------------
-
+# NH4-N -----------------------------------------------------------------
 
 NH4_difference <- percentage_pql_qaqc %>%
   filter(component == "NH4-N") %>%
   
-  # Calculate mean concentration at each holding time
+  # Calculate mean concentration and 5×PQL status
+  # at each site × holding time
   group_by(site, holding_time) %>%
   summarise(
+    
+    # Mean is calculated using ALL retained triplicates
     mean_concentration = mean(
       final_concentration,
       na.rm = TRUE
     ),
     
-    # If ANY of the triplicate is <5×PQL = FAIL
+    # Count how many triplicates pass/fail 5×PQL
+    # PASS mean = all 3 triplicates ≥5×PQL
+    # FAIL mean = at least 1 triplicate <5×PQL
+    
+    n_pass = sum(
+      pql_qaqc == "PASS",
+      na.rm = TRUE
+    ),
+    
+    n_fail = sum(
+      pql_qaqc == "FAIL",
+      na.rm = TRUE
+    ),
+    
+    # Mean PASS only when ALL 3 triplicates pass
+    # Mean FAIL when ANY triplicate fails
     pql_qaqc = if_else(
-      all(pql_qaqc == "PASS"),
+      n_pass == 3,
       "PASS",
       "FAIL"
     ),
@@ -120,7 +81,8 @@ NH4_difference <- percentage_pql_qaqc %>%
   # Get T=0 concentration for each site
   group_by(site) %>%
   mutate(
-    initial_concentration = mean_concentration[holding_time == 0]
+    initial_concentration =
+      mean_concentration[holding_time == 0]
   ) %>%
   ungroup() %>%
   
@@ -133,7 +95,6 @@ NH4_difference <- percentage_pql_qaqc %>%
       ) * 100
   )
 
-
 # Create line segments for PASS/FAIL 5×PQL status -----------------------
 
 # Line rules:
@@ -141,29 +102,26 @@ NH4_difference <- percentage_pql_qaqc %>%
 # PASS → FAIL = dotted line
 # FAIL → PASS = dotted line
 # FAIL → FAIL = dotted line
-#FAIL = at least one value of the triplicates that <5PQL
 
-#Need a new data framework for drawing lines that connect within the graph
+
+
 NH4_segments <- NH4_difference %>%
-  arrange(site, holding_time) %>% #ensure lines are grouped in chronological order
-  group_by(site) %>% #ensure only the sites are grouping together
+  arrange(site, holding_time) %>%
+  group_by(site) %>%
   mutate(
-    next_holding_time = lead(holding_time),#set start and end point of segment (0hr -> 1hr)
-    next_percent_difference = lead(percent_difference), #current and next % to draw a line
-    next_status = lead(pql_qaqc) #does the next point pass 5PQL rule? (determine solid or dotted)
+    next_holding_time = lead(holding_time),
+    next_percent_difference = lead(percent_difference),
+    next_status = lead(pql_qaqc)
   ) %>%
   ungroup() %>%
   filter(!is.na(next_holding_time)) %>%
-  mutate( # Determine whether the connecting line is solid or dotted
-    # If EITHER the current point OR the next point has a FAIL,the line is dotted.
-    # Only when BOTH points PASS is the line solid.
+  mutate(
     segment_status = if_else(
-      next_status == "FAIL",
+      pql_qaqc == "FAIL" | next_status == "FAIL",
       "FAIL",
       "PASS"
     )
   )
-
 
 
 # plot the percentage graph -----------------------------------------------
@@ -244,15 +202,29 @@ ggplot(
     linewidth = 0.8
   ) +
   
-  # Points
-  geom_point(
-    data = NH4_difference,
-    aes(
-      x = holding_time,
-      y = percent_difference,
-      colour = site
+  # failed means (any mean that contains a conc that failed 5pql rule) = hollow.. pass means (3 valid >5PQL triplicates used)
+    geom_point(
+      data = NH4_difference,
+      aes(
+        x = holding_time,
+        y = percent_difference,
+        colour = site,
+        shape = pql_qaqc
+      ),
+      size = 2.8,
+      stroke = 1.2
+    ) +
+      
+  scale_shape_manual(
+    name = "Calculated Mean",
+    values = c(
+      "PASS" = 16,  # solid circle ●
+      "FAIL" = 1    # hollow circle ○
     ),
-    size = 2.5
+    labels = c(
+      "PASS" = "All triplicates ≥5×PQL",
+      "FAIL" = "≥1 triplicate <5×PQL"
+    )
   ) +
   
   # Solid = PASS
@@ -282,7 +254,7 @@ ggplot(
     x = "Holding time (h)",
     y = "Percentage Difference from T=0 (%)",
     colour = "Site",
-    linetype = "5×PQL Rule",
+    linetype = "Line Segments",
     title = expression("Percentage Difference in NH"[4]*"-N from T=0 During Refrigerated Storage")
   ) +
   
@@ -366,10 +338,19 @@ NH4_critical_times <- NH4_models %>% #create a table with the calculated critica
 NH4_final_table <- NH4_critical_times %>%
   mutate(
     Critical_Holding_Time_Days = case_when(
+      
+      # If degradation is predicted after the experiment,
+      # report as >28 days
       Critical_Holding_Time == ">672 h" ~ ">28 days",
+      
+      # If no critical holding time could be calculated,
+      # keep it as NA
+      is.na(Critical_Holding_Time) ~ NA_character_,
+      
+      # Otherwise convert hours to days
       TRUE ~ paste0(
         round(
-          as.numeric(sub(" h", "", Critical_Holding_Time)) / 24,
+          readr::parse_number(Critical_Holding_Time) / 24,
           1
         ),
         " days"
@@ -416,18 +397,37 @@ NOX_difference <- percentage_pql_qaqc %>%
     component == "NOX-N",
     !site %in% c("Enoggera", "Coochin")
   ) %>%
+
   
-  # Calculate mean concentration at each holding time
+  # Calculate mean concentration and 5×PQL status
+  # at each site × holding time
   group_by(site, holding_time) %>%
   summarise(
+    
+    # Mean is calculated using ALL retained triplicates
     mean_concentration = mean(
       final_concentration,
       na.rm = TRUE
     ),
     
-    # If ANY of the triplicate is <5×PQL = FAIL
+    # Count how many triplicates pass/fail 5×PQL
+    # PASS mean = all 3 triplicates ≥5×PQL
+    # FAIL mean = at least 1 triplicate <5×PQL
+    
+    n_pass = sum(
+      pql_qaqc == "PASS",
+      na.rm = TRUE
+    ),
+    
+    n_fail = sum(
+      pql_qaqc == "FAIL",
+      na.rm = TRUE
+    ),
+    
+    # Mean PASS only when ALL 3 triplicates pass
+    # Mean FAIL when ANY triplicate fails
     pql_qaqc = if_else(
-      all(pql_qaqc == "PASS"),
+      n_pass == 3,
       "PASS",
       "FAIL"
     ),
@@ -438,7 +438,8 @@ NOX_difference <- percentage_pql_qaqc %>%
   # Get T=0 concentration for each site
   group_by(site) %>%
   mutate(
-    initial_concentration = mean_concentration[holding_time == 0]
+    initial_concentration =
+      mean_concentration[holding_time == 0]
   ) %>%
   ungroup() %>%
   
@@ -451,8 +452,15 @@ NOX_difference <- percentage_pql_qaqc %>%
       ) * 100
   )
 
-
 # Create line segments for PASS/FAIL 5×PQL status -----------------------
+
+# Line rules:
+# PASS → PASS = solid line
+# PASS → FAIL = dotted line
+# FAIL → PASS = dotted line
+# FAIL → FAIL = dotted line
+
+
 
 NOX_segments <- NOX_difference %>%
   arrange(site, holding_time) %>%
@@ -466,11 +474,12 @@ NOX_segments <- NOX_difference %>%
   filter(!is.na(next_holding_time)) %>%
   mutate(
     segment_status = if_else(
-      next_status == "FAIL",
+      pql_qaqc == "FAIL" | next_status == "FAIL",
       "FAIL",
       "PASS"
     )
   )
+
 
 # plot the percentage graph -----------------------------------------------
 
@@ -535,6 +544,7 @@ ggplot(
     yintercept = 0,
     colour = "grey50"
   ) +
+  
   # PASS/FAIL line segments
   geom_segment(
     data = NOX_segments,
@@ -548,15 +558,30 @@ ggplot(
     ),
     linewidth = 0.8
   ) +
-  # Points
+  
+  # failed means (any mean that contains a conc that failed 5pql rule) = hollow.. pass means (3 valid >5PQL triplicates used)
   geom_point(
     data = NOX_difference,
     aes(
       x = holding_time,
       y = percent_difference,
-      colour = site
+      colour = site,
+      shape = pql_qaqc
     ),
-    size = 2.5
+    size = 2.8,
+    stroke = 1.2
+  ) +
+  
+  scale_shape_manual(
+    name = "Calculated Mean",
+    values = c(
+      "PASS" = 16,  # solid circle ●
+      "FAIL" = 1    # hollow circle ○
+    ),
+    labels = c(
+      "PASS" = "All triplicates ≥5×PQL",
+      "FAIL" = "≥1 triplicate <5×PQL"
+    )
   ) +
   
   # Solid = PASS
@@ -586,11 +611,12 @@ ggplot(
     x = "Holding time (h)",
     y = "Percentage Difference from T=0 (%)",
     colour = "Site",
-    linetype = "5×PQL Rule",
+    linetype = "Line Segments",
     title = expression("Percentage Difference in NOX-N from T=0 During Refrigerated Storage")
   ) +
   
   theme_classic()
+
 
 
 
@@ -685,6 +711,19 @@ NOX_final_table
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 # PO4-P-------------------------------------------------------------------
 
 
@@ -696,17 +735,35 @@ PO4_difference <- percentage_pql_qaqc %>%
     site != "Enoggera"
   ) %>%
   
-  # Calculate mean concentration at each holding time
+  # Calculate mean concentration and 5×PQL status
+  # at each site × holding time
   group_by(site, holding_time) %>%
   summarise(
+    
+    # Mean is calculated using ALL retained triplicates
     mean_concentration = mean(
       final_concentration,
       na.rm = TRUE
     ),
     
-    # If ANY of the triplicate is <5×PQL = FAIL
+    # Count how many triplicates pass/fail 5×PQL
+    # PASS mean = all 3 triplicates ≥5×PQL
+    # FAIL mean = at least 1 triplicate <5×PQL
+    
+    n_pass = sum(
+      pql_qaqc == "PASS",
+      na.rm = TRUE
+    ),
+    
+    n_fail = sum(
+      pql_qaqc == "FAIL",
+      na.rm = TRUE
+    ),
+    
+    # Mean PASS only when ALL 3 triplicates pass
+    # Mean FAIL when ANY triplicate fails
     pql_qaqc = if_else(
-      all(pql_qaqc == "PASS"),
+      n_pass == 3,
       "PASS",
       "FAIL"
     ),
@@ -717,7 +774,8 @@ PO4_difference <- percentage_pql_qaqc %>%
   # Get T=0 concentration for each site
   group_by(site) %>%
   mutate(
-    initial_concentration = mean_concentration[holding_time == 0]
+    initial_concentration =
+      mean_concentration[holding_time == 0]
   ) %>%
   ungroup() %>%
   
@@ -730,8 +788,15 @@ PO4_difference <- percentage_pql_qaqc %>%
       ) * 100
   )
 
-
 # Create line segments for PASS/FAIL 5×PQL status -----------------------
+
+# Line rules:
+# PASS → PASS = solid line
+# PASS → FAIL = dotted line
+# FAIL → PASS = dotted line
+# FAIL → FAIL = dotted line
+
+
 
 PO4_segments <- PO4_difference %>%
   arrange(site, holding_time) %>%
@@ -745,11 +810,12 @@ PO4_segments <- PO4_difference %>%
   filter(!is.na(next_holding_time)) %>%
   mutate(
     segment_status = if_else(
-      next_status == "FAIL",
+      pql_qaqc == "FAIL" | next_status == "FAIL",
       "FAIL",
       "PASS"
     )
   )
+
 
 # plot the percentage graph -----------------------------------------------
 
@@ -814,6 +880,7 @@ ggplot(
     yintercept = 0,
     colour = "grey50"
   ) +
+  
   # PASS/FAIL line segments
   geom_segment(
     data = PO4_segments,
@@ -827,15 +894,30 @@ ggplot(
     ),
     linewidth = 0.8
   ) +
-  # Points
+  
+  # failed means (any mean that contains a conc that failed 5pql rule) = hollow.. pass means (3 valid >5PQL triplicates used)
   geom_point(
     data = PO4_difference,
     aes(
       x = holding_time,
       y = percent_difference,
-      colour = site
+      colour = site,
+      shape = pql_qaqc
     ),
-    size = 2.5
+    size = 2.8,
+    stroke = 1.2
+  ) +
+  
+  scale_shape_manual(
+    name = "Calculated Mean",
+    values = c(
+      "PASS" = 16,  # solid circle ●
+      "FAIL" = 1    # hollow circle ○
+    ),
+    labels = c(
+      "PASS" = "All triplicates ≥5×PQL",
+      "FAIL" = "≥1 triplicate <5×PQL"
+    )
   ) +
   
   # Solid = PASS
@@ -865,8 +947,8 @@ ggplot(
     x = "Holding time (h)",
     y = "Percentage Difference from T=0 (%)",
     colour = "Site",
-    linetype = "5×PQL Rule",
-    title = expression("Percentage Difference in PO4-P from T=0 During Refrigerated Storage")
+    linetype = "Line Segments",
+    title = expression("Percentage Difference in PO"[4]*"-P from T=0 During Refrigerated Storage")
   ) +
   
   theme_classic()

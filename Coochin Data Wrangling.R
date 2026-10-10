@@ -7,7 +7,7 @@ library(openxlsx)
 
 
 # Read in your data, change out the sites!
-file <- "26-0410-F-V1 (Coochin).xlsx"
+file <- "26-0410-F-V1 (CoochinT0isT1NOX).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2

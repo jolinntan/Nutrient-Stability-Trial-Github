@@ -1,16 +1,12 @@
 
 # 7 Nutrient Panel Final Plots By Analyte (JUST outliers Removed) ---------
 
-
-rm(list = ls())
 library(tidyverse)
 library(ggplot2)
 
-nutrientpanel_data <- all_sites %>% 
+nutrientpanel_data <- all_sites_triplicate_qaqc_pass %>% 
   select(
     site,
-    customer_id,
-    sample_desc,
     holding_time,
     triplicate,
     component,
@@ -19,126 +15,16 @@ nutrientpanel_data <- all_sites %>%
     pql
   )
 
-#remove outliers : add new rule 
-#For each site × holding_time × component, there are 3 triplicates. 
-
-# Rule : A triplicate will PASS if its lab uncertainty range overlaps with at least one of the other two triplicates. 
-# If its uncertainty range overlaps with neither of the other two, it FAILS and is removed from the graph.
-# IMPORTANT: This does NOT remove samples based on the 5×PQL rule.
-# All nutrient concentrations are retained, including those below 5×PQL.
-
-# Triplicate uncertainty overlap rule
-# ============================================================
-
-# Calculate the uncertainty range for every individual concentration
-triplicate_qaqc <- nutrientpanel_data %>%
-  mutate(
-    lower_uncertainty = final_concentration -
-      final_concentration * uncertainty / 100,
-    
-    upper_uncertainty = final_concentration +
-      final_concentration * uncertainty / 100
-  ) %>%
-  
-  # Each group = one site's one analyte at one holding time
-  group_by(site, component, holding_time) %>%
-  
-  mutate(
-    
-    # Check whether each concentration overlaps with
-    # at least ONE of the other two triplicates
-    triplicate_overlap = sapply(
-      seq_along(final_concentration),
-      function(i) {
-        
-        # The other triplicates
-        other_indices <- setdiff(
-          seq_along(final_concentration),
-          i
-        )
-        
-        # Does this concentration's uncertainty range
-        # overlap with either of the other ranges?
-        any(
-          lower_uncertainty[i] <=
-            upper_uncertainty[other_indices] &
-            upper_uncertainty[i] >=
-            lower_uncertainty[other_indices]
-        )
-      }
-    ),
-    
-    # PASS = overlaps with at least one other triplicate
-    # FAIL = overlaps with neither other triplicate
-    triplicate_qaqc = if_else(
-      triplicate_overlap,
-      "PASS",
-      "FAIL"
-    )
-  ) %>%
-  
-  ungroup()
-
-
-# ============================================================
-# Generate table with FAILED triplicates
-# These are the ONLY points being removed
-# ============================================================
-
-triplicate_failed <- triplicate_qaqc %>%
-  filter(triplicate_qaqc == "FAIL") %>%
-  select(
-    site,
-    component,
-    holding_time,
-    triplicate,
-    final_concentration,
-    lower_uncertainty,
-    upper_uncertainty,
-    triplicate_qaqc
-  ) %>%
-  arrange(
-    site,
-    component,
-    holding_time,
-    triplicate
-  )
-
-View(triplicate_failed)
-
-
-# Save failed triplicates as Excel for appendix
-write.xlsx(
-  triplicate_failed,
-  file = "~/Desktop/Triplicate_Failed_QAQC.xlsx",
-  overwrite = TRUE
-)
-
-
-
-# REMOVE ONLY FAILED TRIPLICATES
-
-nutrientpanel_clean <- triplicate_qaqc %>%
-  filter(triplicate_qaqc == "PASS")
-
-View(nutrientpanel_clean)
-
-
 
 # # Start plotting --------------------------------------------------------
 
-
 # Select the 5 analytes of interest
-all_plot <- nutrientpanel_clean %>%
+all_plot <- nutrientpanel_data %>%
   filter(
     component %in% c(
       "NOX-N",
       "PO4-P",
-      "NH4-N",
-      "TKP",
-      "DKP",
-      "TKN",
-      "DKN"
+      "NH4-N"
     )
   )
 
@@ -239,16 +125,19 @@ ggplot(
     )
   ) +
   scale_y_continuous(
-    labels = scales::label_number(accuracy = 0.01)
+    labels = scales::label_number(accuracy = 0.001)
   ) +
   labs(
-    x = "Holding Time (hours)",
+    x = "Holding Time (h)",
     y = "NOX-N Concentration (mg/L)",
     shape = "Triplicate",
     title = "NOX-N Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 # NH4-N ----------------------------------------------------------
@@ -321,19 +210,19 @@ ggplot(
     )
   ) +
   scale_y_continuous(
-    labels = scales::label_number(accuracy = 0.01)
+    labels = scales::label_number(accuracy = 0.001)
   ) +
   labs(
-    x = "Holding Time (hours)",
-    y = "NH4-N Concentration (mg/L)",
+    x = "Holding Time (h)",
+    y = expression(NH[4]*"-N Concentration (mg/L)"),
     shape = "Triplicate",
-    title = "NH4-N Concentrations Across Holding Time",
+    title = expression(NH[4]*"-N Concentrations Across Holding Time"),
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
-
-
-
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 
@@ -407,20 +296,20 @@ ggplot(
     )
   ) +
   scale_y_continuous(
-    labels = scales::label_number(accuracy = 0.01)
+    labels = scales::label_number(accuracy = 0.001)
   ) +
   
   labs(
-    x = "Holding Time (hours)",
-    y = "PO4-P Concentration (mg/L)",
+    x = "Holding Time (h)",
+    y = expression("PO"[4]*"-P Concentration (mg/L)"),
     shape = "Triplicate",
-    title = "PO4-P Concentrations Across Holding Time",
+    title = expression("PO"[4]*"-P Concentrations Across Holding Time"),
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
-
-
-
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 
@@ -499,13 +388,16 @@ ggplot(
     labels = scales::label_number(accuracy = 0.01)
   ) +
   labs(
-    x = "Holding Time (hours)",
+    x = "Holding Time (h)",
     y = "TKP Concentration (mg/L)",
     shape = "Triplicate",
     title = "TKP Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 
@@ -587,13 +479,16 @@ ggplot(
     labels = scales::label_number(accuracy = 0.01)
   ) +
   labs(
-    x = "Holding Time (hours)",
+    x = "Holding Time (h)",
     y = "DKP Concentration (mg/L)",
     shape = "Triplicate",
     title = "DKP Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 
@@ -670,13 +565,16 @@ ggplot(
     labels = scales::label_number(accuracy = 0.01)
   ) +
   labs(
-    x = "Holding Time (hours)",
+    x = "Holding Time (h)",
     y = "DKP Concentration (mg/L)",
     shape = "Triplicate",
     title = "DKN Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
 
@@ -754,12 +652,15 @@ ggplot(
     labels = scales::label_number(accuracy = 0.01)
   ) +
   labs(
-    x = "Holding Time (hours)",
+    x = "Holding Time (h)",
     y = "TKN Concentration (mg/L)",
     shape = "Triplicate",
     title = "TKN Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
-  theme_minimal()
+  theme_minimal() +
+  theme(
+    panel.grid = element_blank()
+  )
 
 
