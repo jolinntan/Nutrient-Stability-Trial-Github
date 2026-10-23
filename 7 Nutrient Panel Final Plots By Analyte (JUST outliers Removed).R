@@ -129,9 +129,9 @@ ggplot(
   ) +
   labs(
     x = "Holding Time (h)",
-    y = "NOX-N Concentration (mg/L)",
+    y = "NOx-N Concentration (mg/L)",
     shape = "Triplicate",
-    title = "NOX-N Concentrations Across Holding Time",
+    title = "NOx-N Concentrations Across Holding Time",
     subtitle = "Triplicate measurements with laboratory measurement uncertainty and ±20% change from initial concentration"
   ) +
   theme_minimal() +
