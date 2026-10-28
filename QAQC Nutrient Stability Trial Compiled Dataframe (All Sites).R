@@ -40,7 +40,7 @@ all_sites <- all_sites %>%
   mutate(
     site = case_when(
       site == "coochin" ~ "Coochin",
-      site == "coochinspike" ~ "Coochin Spike",
+      site == "coochinspike" ~ "Coochin Spiked",
       site == "brisbane river" ~ "Brisbane River",
       site == "enoggera" ~ "Enoggera",
       site == "yarraphinni" ~ "Yarrapinni",
@@ -163,7 +163,7 @@ all_sites_triplicate_qaqc <- all_sites_triplicate_qaqc %>%
     
     # Assign the revised analytical cut-off for each nutrient
     analytical_cutoff = case_when(
-      component %in% c("NOX-N", "PO4-P") ~ 0.012,
+      component %in% c("NOX-N", "PO4-P") ~ 0.013,
       component == "NH4-N" ~ 0.025,
       TRUE ~ NA_real_
     ),
@@ -492,6 +492,9 @@ all_sites_triplicate_qaqc_pass <- all_sites_triplicate_qaqc %>%
     triplicate_qaqc == "PASS"
   )
 
+View(
+  all_sites_triplicate_qaqc_pass
+)
 
 # KEEP FAILED OBSERVATIONS FOR QA/QC REVIEW ------------------------------
 
@@ -501,36 +504,15 @@ all_sites_triplicate_qaqc_fail <- all_sites_triplicate_qaqc %>%
     triplicate_qaqc == "FAIL"
   )
 
-
-# KEEP CHECK OBSERVATIONS FOR MANUAL REVIEW ------------------------------
-
-all_sites_triplicate_qaqc_check <- all_sites_triplicate_qaqc %>%
-  
-  filter(
-    triplicate_qaqc == "CHECK"
-  )
-
-
-# VIEW FAILED OBSERVATIONS ------------------------------------------------
-
 View(
   all_sites_triplicate_qaqc_fail
 )
 
-# VIEW PASSED OBSERVATIONS ------------------------------------------------
-
-View(
-  all_sites_triplicate_qaqc_pass
+write.xlsx(
+  all_sites_triplicate_qaqc_fail,
+  file = "~/Desktop/all_sites_triplicate_qaqc_fail.xlsx",
+  rowNames = FALSE
 )
-
-
-# VIEW OBSERVATIONS REQUIRING MANUAL CHECK FOR ANY ABNORMALIES-------------------------------
-
-View(
-  all_sites_triplicate_qaqc_check
-)
-
-
 
 # check QAQC blanks and spike ---------------------------------------------
 

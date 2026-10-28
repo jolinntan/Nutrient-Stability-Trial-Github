@@ -32,6 +32,9 @@ percentage_pql_qaqc <- percentage_data %>%
 percentage_pql_qaqc_fail <- percentage_pql_qaqc %>%
   filter(pql_qaqc == "FAIL")
 
+percentage_pql_qaqc_pass <- percentage_pql_qaqc %>%
+  filter(pql_qaqc == "PASS")
+
 view(percentage_pql_qaqc_fail) #appendix?
 
 # Keep ALL values so they can be plotted as solid (PASS) or dotted lines (FAIL)
@@ -123,6 +126,8 @@ NH4_segments <- NH4_difference %>%
     )
   )
 
+view(NH4_difference)
+view(PO4_difference)
 
 # plot the percentage graph -----------------------------------------------
 
@@ -386,17 +391,9 @@ NH4_final_table
 # NOX ---------------------------------------------------------------------
   
 # calculate mean percentage difference from T = 0 -----------------------
-
-# ONLY for NOX-N, remove Enoggera as T=0 are all triplicate outliers,
-# hence no initial starting concentration to compare against
-
-# FOR NOW remove COOCHIN!!
-
-NOX_difference <- percentage_pql_qaqc %>%
-  filter(
-    component == "NOX-N",
-    !site %in% c("Enoggera", "Coochin")
-  ) %>%
+  
+  NOX_difference <- percentage_pql_qaqc %>%
+  filter(component == "NOX-N") %>%
 
   
   # Calculate mean concentration and 5×PQL status
@@ -612,7 +609,7 @@ ggplot(
     y = "Percentage Difference from T=0 (%)",
     colour = "Site",
     linetype = "Line Segments",
-    title = expression("Percentage Difference in NOX-N from T=0 During Refrigerated Storage")
+    title = expression("Percentage Difference in NOx-N from T=0 During Refrigerated Storage")
   ) +
   
   theme_classic()
@@ -621,15 +618,107 @@ ggplot(
 
 
 
+
+# NOX modeeling try again -------------------------------------------------
+
 # NOX Modelling The Intercept (Critical Holding Time) ---------------------
 
-#remove enoggera and coochin (for now)
+NOX_model_data <- percentage_pql_qaqc_pass %>%
+  filter(
+    component == "NOX-N"
+  ) %>%
+  group_by(site, holding_time) %>%
+  summarise(
+    mean_concentration = mean(
+      final_concentration,
+      na.rm = TRUE
+    ),
+    .groups = "drop"
+  )
+
+#create first-order decay model
+NOX_models <- NOX_model_data %>%
+  group_by(site) %>%
+  nest() %>%
+  mutate(
+    C0 = purrr::map_dbl(
+      data,
+      ~ .x$mean_concentration[.x$holding_time == 0][1]
+    ),
+    
+    criterion_80 = 0.8 * C0,
+    
+    model = purrr::map(
+      data,
+      ~ lm(
+        log(mean_concentration) ~ holding_time,
+        data = .x
+      )
+    )
+  )
+
+NOX_critical_times <- NOX_models %>%
+  mutate(
+    intercept = purrr::map_dbl(
+      model,
+      ~ coef(.x)[1]
+    ),
+    
+    slope = purrr::map_dbl(
+      model,
+      ~ coef(.x)[2]
+    ),
+    
+    critical_holding_time = (
+      log(criterion_80) - intercept
+    ) / slope
+  ) %>%
+  mutate(
+    critical_holding_time = case_when(
+      site == "Enoggera" ~ NA_character_,
+      
+      critical_holding_time < 0 |
+        critical_holding_time > 672 ~ ">672 h",
+      
+      TRUE ~ paste0(
+        round(critical_holding_time, 1),
+        " h"
+      )
+    )
+  ) %>%
+  select(
+    Site = site,
+    Initial_Concentration = C0,
+    Critical_Holding_Time = critical_holding_time
+  )
+
+NOX_final_table <- NOX_critical_times %>%
+  mutate(
+    Critical_Holding_Time_Days = case_when(
+      is.na(Critical_Holding_Time) ~ NA_character_,
+      
+      Critical_Holding_Time == ">672 h" ~ ">28 days",
+      
+      TRUE ~ paste0(
+        round(
+          as.numeric(sub(" h", "", Critical_Holding_Time)) / 24,
+          1
+        ),
+        " days"
+      )
+    )
+  )
+
+# View final table
+NOX_final_table
+
+
+# should ignore this one (OLD way when enoggera was still calculating critical holding time when it shouldnt be) NOX Modelling The Intercept (Critical Holding Time) ---------------------
 
 NOX_model_data <- percentage_pql_qaqc %>%
   filter(
     component == "NOX-N",
-    pql_qaqc == "PASS",
-    !site %in% c("Enoggera", "Coochin")
+    pql_qaqc == "PASS"
   ) %>%
   group_by(site, holding_time) %>%
   summarise(
@@ -728,12 +817,8 @@ NOX_final_table
 
 
 # calculate mean percentage difference from T = 0 -----------------------
-#remove enoggera as no T=0 for PO4 as well
-PO4_difference <- percentage_pql_qaqc %>%
-  filter(
-    component == "PO4-P",
-    site != "Enoggera"
-  ) %>%
+  PO4_difference <- percentage_pql_qaqc %>%
+  filter(component == "PO4-P") %>%
   
   # Calculate mean concentration and 5×PQL status
   # at each site × holding time
@@ -958,8 +1043,6 @@ ggplot(
 
 # PO4 Modelling The Intercept (Critical Holding Time) ---------------------
 
-#remove enoggera 
-
 # PO4-P MODELLING ---------------------------------------------------------
 
 # Only use PO4-P results that:
@@ -970,8 +1053,7 @@ ggplot(
 PO4_model_data <- percentage_pql_qaqc %>%
   filter(
     component == "PO4-P",
-    pql_qaqc == "PASS",
-    site != "Enoggera"
+    pql_qaqc == "PASS"
   ) %>%
   
   # Calculate mean concentration at each holding time
@@ -984,6 +1066,9 @@ PO4_model_data <- percentage_pql_qaqc %>%
     .groups = "drop"
   )
 
+
+# remove the sites that have <5pql values at the point they cross the > 20% line
+#remove coochin, yarra, enoggera
 
 # Create first-order decay model ------------------------------------------
 
@@ -1078,6 +1163,10 @@ PO4_final_table <- PO4_critical_times %>%
     )
   )
 
+PO4_final_table <- PO4_final_table %>%
+  filter(
+    !Site %in% c("Coochin", "Yarrapinni", "Enoggera")
+  )
 
 # View final table
 PO4_final_table
