@@ -1,3 +1,19 @@
+# ============================================================
+# 07_NUTRIENT PANEL FINAL PLOTS
+# Nutrient Stability Trial
+#
+# Purpose:
+# Generate nutrient concentration stability plots across
+# holding times for individual analytes, showing triplicate
+# measurements, laboratory measurement uncertainty, and
+# ±20% acceptance ranges relative to initial concentrations.
+#
+# Includes:
+# - NOX-N, NH4-N and PO4-P plots using QA/QC-passed data
+#   with triplicate outliers removed.
+# - TKP,TKN, DKP,DKN plots using the original dataset (all_sites), without
+#   the triplicate outlier removal process.
+
 
 # 7 Nutrient Panel Final Plots By Analyte (JUST outliers Removed) ---------
 

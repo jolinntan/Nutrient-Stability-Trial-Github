@@ -1,3 +1,23 @@
+# ============================================================
+# PERCENTAGE DIFFERENCE GRAPH AND MODEL CRITICAL HOLDING TIME
+#
+# Purpose:
+# Calculate and visualise percentage changes in NH4-N, NOX-N
+# and PO4-P concentrations relative to T=0 during refrigerated
+# storage. 
+# Distinguishes results that pass or fail the 5×PQL
+# criterion and uses first-order decay models to estimate the
+# critical holding time at a 20% change from initial concentration.
+#
+# Input:
+# - all_sites_triplicate_qaqc_pass
+# - percentage_pql_qaqc
+#
+# Outputs:
+# - Percentage difference plots with 5×PQL PASS/FAIL indicators.
+# - Modelled critical holding times (hours and days) by site.
+# ============================================================
+
 rm(list = ls())
 library(tidyverse)
 library(ggplot2)

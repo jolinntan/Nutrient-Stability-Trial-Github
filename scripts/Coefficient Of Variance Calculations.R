@@ -1,3 +1,24 @@
+# ========================================================
+# COEFFICIENT OF VARIATION (CV) ANALYSIS
+#
+# Purpose:
+# Calculate and visualise the Coefficient of Variation (CV)
+# to assess triplicate variability across sampling sites,
+# nutrients (NH4-N, NOX-N and PO4-P) and holding time.
+# Applies a 5×PQL QA/QC threshold to exclude concentrations
+# below the analytical reporting threshold before calculating CV.
+#
+# Input:
+# - all_sites_triplicate_qaqc_pass
+#
+# Outputs:
+# - Failed sample table identifying concentrations below 5×PQL.
+# - CV summary statistics by site and nutrient.
+# - CV summary statistics by site, nutrient and holding time.
+# - Heat maps visualising variability across sites, nutrients
+#   and holding times.
+# ========================================================
+
 #create new dataframe for CV (Coefficient of Variance) calcuations, pick out what columns i need from all_sites
 
 cv_data <- all_sites_triplicate_qaqc_pass %>% 

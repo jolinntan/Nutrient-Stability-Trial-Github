@@ -1,3 +1,43 @@
+# ========================================================
+# STEP 2: TO BE DONE IMMEDIATELY AFTER DATA WRANGLING BEFORE ANY VISUALISATION
+# QA/QC NUTRIENT STABILITY COMPILED DATAFRAME
+#
+# Purpose:
+# Prepare and consolidate nutrient data from all six sampling
+# sites following data import. Extract columns required for data visualisation.
+#
+#
+# QA/QC procedures include:
+# - PQL assessment
+# - Revised triplicate QA/QC using analytical cut-offs and
+#   laboratory Measurement of Uncertainty (MOU).
+# - Identification and removal of triplicate outliers.
+# - Field and transport blank contamination checks (≤2×PQL).
+# - QC spike recovery checks against known target values.
+# - Total versus dissolved phosphorus consistency checks.
+#
+# Input:
+# - finalbris.rds
+# - finalcoochin.rds
+# - finalcs.rds
+# - finalenog.rds
+# - finalyarra.rds
+# - finalmilliq.rds
+#
+# Outputs:
+# - all_sites: Consolidated and QA/QC-processed dataset.
+# - all_sites_triplicate_qaqc_pass: Triplicate observations
+#   that passed the revised QA/QC assessment.
+# - all_sites_triplicate_qaqc_fail: Failed observations
+#   retained for QA/QC review and exported to Excel.
+# - total_dissolved_qc: Total versus dissolved phosphorus
+#   QA/QC assessment.
+# - TKP_DKP_failed: Failed total versus dissolved checks,
+#   exported to Excel.
+# - all_sites_export: Reformatted nutrient dataset exported
+#   to Excel for inspection.
+# ========================================================
+
 library(tidyverse)
 library(ggplot2)
 library(readxl)
