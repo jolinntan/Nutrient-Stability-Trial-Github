@@ -24,7 +24,11 @@ all_plot <- nutrientpanel_data %>%
     component %in% c(
       "NOX-N",
       "PO4-P",
-      "NH4-N"
+      "NH4-N",
+      "TKP",
+      "DKP",
+      "TKN",
+      "DKN"
     )
   )
 
@@ -310,6 +314,81 @@ ggplot(
   theme(
     panel.grid = element_blank()
   )
+
+
+
+
+
+
+
+# separate thing for kheldhals bc no triplicate removal process -----------
+
+
+library(tidyverse)
+library(ggplot2)
+
+nutrientpanel_data <- all_sites %>% 
+  select(
+    site,
+    holding_time,
+    triplicate,
+    component,
+    final_concentration,
+    uncertainty,
+    pql
+  )
+
+
+# # Start plotting --------------------------------------------------------
+
+# Select the 5 analytes of interest
+all_plot <- nutrientpanel_data %>%
+  filter(
+    component %in% c(
+      "NOX-N",
+      "PO4-P",
+      "NH4-N",
+      "TKP",
+      "DKP",
+      "TKN",
+      "DKN"
+    )
+  )
+
+
+# Calculate the ±20% acceptance range
+# separately for EACH site and EACH analyte
+baseline_20 <- all_plot %>%
+  filter(holding_time == 0) %>%
+  group_by(site, component) %>%
+  summarise(
+    initial_mean = mean(final_concentration, na.rm = TRUE),
+    lower_20 = initial_mean * 0.80, #20% upper and lower bound of the initial mean T=0
+    upper_20 = initial_mean * 1.20,
+    .groups = "drop"
+  )
+
+# Add the ±20% range to every observation
+all_plot <- all_plot %>%
+  left_join( #join the baseline_20 newly calculated data back into the all_plot main data frame
+    baseline_20,
+    by = c("site", "component")
+  )
+
+# Log the holding time (spread out the timings on the x-axis)
+all_plot <- all_plot %>%
+  mutate(
+    holding_time_log = log1p(holding_time)
+  )
+
+
+
+
+
+
+
+
+
 
 
 

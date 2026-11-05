@@ -39,11 +39,11 @@ all_sites <- all_sites %>%
 all_sites <- all_sites %>%
   mutate(
     site = case_when(
-      site == "coochin" ~ "Coochin",
-      site == "coochinspike" ~ "Coochin Spiked",
+      site == "coochin" ~ "Coochin Creek",
+      site == "coochinspike" ~ "Coochin Creek Spiked",
       site == "brisbane river" ~ "Brisbane River",
-      site == "enoggera" ~ "Enoggera",
-      site == "yarraphinni" ~ "Yarrapinni",
+      site == "enoggera" ~ "Enoggera Creek",
+      site == "yarraphinni" ~ "Logan River",
       site == "milli q spiked" ~ "Milli Q Spiked",
       TRUE ~ site
     )
@@ -514,6 +514,27 @@ write.xlsx(
   rowNames = FALSE
 )
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 # check QAQC blanks and spike ---------------------------------------------
 
 
@@ -768,3 +789,8 @@ write.xlsx(
   "~/Documents/All_Sites_Nutrient_Data_Neat.xlsx",
   overwrite = TRUE
 )
+
+
+
+
+
