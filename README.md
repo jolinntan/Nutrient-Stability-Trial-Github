@@ -35,7 +35,7 @@ Study Aim: To provide evidence for regionally appropriate holding times for each
    - Each excel file contains the sheets of raw data that were used for the main nutrient stability trial (with its labelled site names)
 
 ## 2. Scripts
-### **Data Wrangling Scripts**  
+### **Step 1: Data Wrangling Scripts**  
 1. Brisbane River Data Wrangling 
 
 2. Coochin Data Wrangling 
@@ -48,16 +48,17 @@ Study Aim: To provide evidence for regionally appropriate holding times for each
 
 6. Yarra Jolin Data Wrangling 
 
-**QAQC Nutrient Stability Trial Compiled Dataframe (All Sites)**  
+### **Step 2: QAQC Nutrient Stability Trial Compiled Dataframe (All Sites)**  
 - Clean post wrangled data (RDS files) with QAQC steps
+  
+### **Step 3: Data Visualisations**  
+### **1. 7 Nutrient Panel Final Plots By Analyte (JUST outliers Removed)**  
 
-**7 Nutrient Panel Final Plots By Analyte (JUST outliers Removed)**  
-
-**Percentage Difference Graph** 
+### **2. Percentage Difference Graph** 
 - Percentage difference graph coding
 - First order decay modelling coding
 
-**Coefficient Of Variance Calculations** 
+### **3. Coefficient Of Variance Calculations** 
 - Coefficient of Variance (CV) calculation coding
 - Heat map of CV coding
 
