@@ -1,3 +1,12 @@
+# ==========================================
+# 01_DATA CLEANING (Brisbane River)
+# Nutrient Stability Trial
+# 
+# Purpose:
+# Import and clean raw nutrient datasets and create into desired dataframe.
+#
+# ==========================================
+
 rm(list = ls())
 library(tidyverse)
 library(ggplot2)
@@ -5,7 +14,7 @@ library(readxl)
 library(openxlsx)
 
 # Read in your data, change out the sites!
-file <- "26-0412-F-V2 (Enoggera).xlsx"
+file <- "raw data/26-0411-F-V1 (Brisbane River).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2
@@ -30,8 +39,6 @@ method_details <- read.xlsx(
 )
 
 view(sample_details)
-
-view(sample_details[, 12]) #the one with row 12 is actually comments though it shows 11
 
 #now pull out from sheet 2 which is sample details, the columns customer id and comment to add to my final dataframe
 sample_info <- sample_details %>%
@@ -149,7 +156,7 @@ results_long <- results_long %>%
 
 #join together sheet 2 into the main dataframe called final
 
-finalenog <- results_long %>%
+finalbris <- results_long %>%
   left_join(
     sample_info,
     by = "customer_id"
@@ -157,12 +164,12 @@ finalenog <- results_long %>%
 
 #add "site", and ensure all of these data points are associated with that site
 
-finalenog <- finalenog %>%
+finalbris <- finalbris %>%
   mutate(
-    site = "enoggera"
+    site = "brisbane river"
   )
 
-finalenog %>%
+finalbris %>%
   select(customer_id, comment) %>%
   distinct() %>%
   view()
@@ -172,63 +179,62 @@ finalenog %>%
 #this one will be site specific because the comments are inconsistent across the sheets!
 
 # Create a clean sample description based on the original comment 
-finalenog <- finalenog %>%
+finalbris <- finalbris %>%
   mutate(
     sample_desc = case_when(
       
       # QA/QC samples
-      comment == "Grab sample" ~ "Grab",
-      comment == "FLDBLK. Milli Q - D filtered - E" ~ "Field Blank",
-      grepl("Transport blank", comment, ignore.case = TRUE) ~ "Transport blank",
+      comment == "Collected and processed at 1430130 by David Orr and Ben Woodward." ~ "Grab",
+      comment == "MilliQ to A. MilliQ to D filt to E. Collected by Ben Woodward." ~ "Field Blank",
+      grepl("ESP to Dutton Park to ESP", comment, ignore.case = TRUE) ~ "Transport blank",
       grepl("QC Spike", comment, ignore.case = TRUE) ~ "QC Spike",
       
       # Holding time samples
       #ignore.case in case any of the comments is Hr or HR or hr, it will ignore that casing across all comments!
       #paste0 : Take "T=0," and stick the replicate number onto the end.. #str_extract is : Find a piece of text inside this string and extract it (eg 0HR #1, we want to extract out the #1).. (?<=#) is to find one or more digits that come immediately after #.. Look behind and make sure there is a # immediately before what we're looking for. This lets me pull out the "1" from "#1"... \\d means its a digit, "+" means one or more (so can be 1,2, or even 12)
       
-      grepl("0HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=0,", str_extract(comment, "(?<=#)\\d+")),
+      #for brisbane river i need to add "number" bc comments are diff from other spread sheets
+      #do descending order so that 12 hrs --> doesnt become t=12
       
-      grepl("^1HR", comment, ignore.case = TRUE) ~ #add the ^ before the Hr telling R, only start reading the comment FROM when you first see IHR
-        paste0("T=1,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
+      grepl("2wks", comment, ignore.case = TRUE) ~ #changing it to hrs instead of text
+        paste0("T=336,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^2 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=2,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("4wks", comment, ignore.case = TRUE) ~ 
+        paste0("T=672,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^3 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=3,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("168 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=168,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^6 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=6,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("96 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=96,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^9 ?HR # Freeze", comment, ignore.case = TRUE) ~ "T=9,3", #just for enoggera as 9hr rep 3 doesnt have a 3.. ALL "9HR # Freeze"... comments are replicate 3
+      grepl("48 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=48,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^9 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=9,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("24 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=24,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^12 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=12,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("12 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=12,", str_extract(comment, "(?<=number )\\d+")),
       
-      # Specific exception for enoggera data because this code initially read as T=24,2
-      customer_id == 392595 ~ "T=48,2",
+      grepl("9 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=9,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^24 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=24,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("6 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=6,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^48 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=48,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("3 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=3,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^96 ?HR", comment, ignore.case = TRUE) ~ #added a ? because there are 96 HR and 96HR, must detect both to be the same value!
-        paste0("T=96,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("2 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=2,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^168 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=168,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("1 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=1,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^2 WEEKS", comment, ignore.case = TRUE) ~ #changing it to hrs instead of text
-        paste0("T=336,", str_extract(comment, "(?<=#)\\d+")),
+      grepl("0 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=0,", str_extract(comment, "(?<=number )\\d+")),
       
-      grepl("^1 MONTH", comment, ignore.case = TRUE) ~ 
-        paste0("T=672,", str_extract(comment, "(?<=#)\\d+")),
       
       # Anything not recognised
       TRUE ~ NA_character_
@@ -236,7 +242,7 @@ finalenog <- finalenog %>%
   )
 
 #re-order everything into chronological order 
-finalenog <- finalenog %>%
+finalbris <- finalbris %>%
   arrange( #keeps all the nutrient rows belonging to the sample sample desc tgt
     is.na(sample_desc), #identifies your samples where sample_desc is missing (NA)
     as.numeric(str_extract(sample_desc, "(?<=T=)\\d+")),
@@ -244,7 +250,7 @@ finalenog <- finalenog %>%
   )
 
 #reorder the columns to how i want it to look
-finalenog <- finalenog %>%
+finalbris <- finalbris %>%
   select(
     site,
     customer_id,
@@ -258,10 +264,8 @@ finalenog <- finalenog %>%
     result_operator
   )
 
-view(finalenog)
+view(finalbris)
 
-saveRDS(finalenog, "finalenog.rds")
-
-
+saveRDS(finalbris, "finalbris.rds")
 
 

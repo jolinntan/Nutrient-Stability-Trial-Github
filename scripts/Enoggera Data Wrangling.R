@@ -1,13 +1,20 @@
-rm(list = ls())
+# ==========================================
+# 01_DATA CLEANING (Enoggera)
+# Nutrient Stability Trial
+# 
+# Purpose:
+# Import and clean raw nutrient datasets and create into desired dataframe.
+#
+# ==========================================
 
+rm(list = ls())
 library(tidyverse)
 library(ggplot2)
 library(readxl)
 library(openxlsx)
 
-
 # Read in your data, change out the sites!
-file <- "26-0418-F-V2 (Coochin Spiked).xlsx"
+file <- "raw data/26-0412-F-V2 (Enoggera).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2
@@ -31,11 +38,15 @@ method_details <- read.xlsx(
   colNames = FALSE
 )
 
+view(sample_details)
+
+view(sample_details[, 12]) #the one with row 12 is actually comments though it shows 11
+
 #now pull out from sheet 2 which is sample details, the columns customer id and comment to add to my final dataframe
 sample_info <- sample_details %>%
   select(
     customer_id = 3,
-    comment = 11
+    comment = 12
   ) %>%
   slice(-(1:10)) %>% #Remove rows 1 through 10 (Keep rows 11 onwards. Row 10 = header) Remove the junk/header rows at the top
   filter(!is.na(customer_id)) #Keep only rows where customer_id is NOT missing. Remove blank rows.
@@ -58,13 +69,11 @@ units <- results[10, ]
 results_data <- results %>%
   slice(11:n())
 
-view(results_data)
-
 #select columns i want
 results_clean <- results_data %>%
   select(
     customer_id = 7, #Customer ID = column 7
-    12:24 #Nutrient results start on column 12 till column 24
+    12:25 #Nutrient results start on column 12 till column 25
   )
 
 #R currently sees those columns as something like: X1 X2 X3, now give the nutrient columns their proper names.
@@ -74,7 +83,7 @@ view(results_clean)
 
 names(results_clean) <- c(
   "customer_id",
-  as.character(unlist(analytes[12:24]))
+  as.character(unlist(analytes[12:25]))
 )
 
 #double check
@@ -149,7 +158,7 @@ results_long <- results_long %>%
 
 #join together sheet 2 into the main dataframe called final
 
-finalcs <- results_long %>%
+finalenog <- results_long %>%
   left_join(
     sample_info,
     by = "customer_id"
@@ -157,24 +166,34 @@ finalcs <- results_long %>%
 
 #add "site", and ensure all of these data points are associated with that site
 
-finalcs <- finalcs %>%
+finalenog <- finalenog %>%
   mutate(
-    site = "coochinspike"
+    site = "enoggera"
   )
 
+finalenog %>%
+  select(customer_id, comment) %>%
+  distinct() %>%
+  view()
 
 #now its time to work on the comments and add a column so holding times and triplicates are reported as.... T=Xhrs, Triplicate No.
 
 #this one will be site specific because the comments are inconsistent across the sheets!
 
 # Create a clean sample description based on the original comment 
-finalcs <- finalcs %>%
+finalenog <- finalenog %>%
   mutate(
     sample_desc = case_when(
       
       # QA/QC samples
-      comment == "grab sample" ~ "Grab",
-      comment == "Field Blank. There is also a COO field blank 392503 in batch 9182." ~ "Field Blank",
+      comment == "Grab sample" ~ "Grab",
+      comment == "FLDBLK. Milli Q - D filtered - E" ~ "Field Blank",
+      grepl("Transport blank", comment, ignore.case = TRUE) ~ "Transport blank",
+      grepl("QC Spike", comment, ignore.case = TRUE) ~ "QC Spike",
+      
+      # Holding time samples
+      #ignore.case in case any of the comments is Hr or HR or hr, it will ignore that casing across all comments!
+      #paste0 : Take "T=0," and stick the replicate number onto the end.. #str_extract is : Find a piece of text inside this string and extract it (eg 0HR #1, we want to extract out the #1).. (?<=#) is to find one or more digits that come immediately after #.. Look behind and make sure there is a # immediately before what we're looking for. This lets me pull out the "1" from "#1"... \\d means its a digit, "+" means one or more (so can be 1,2, or even 12)
       
       grepl("0HR", comment, ignore.case = TRUE) ~ 
         paste0("T=0,", str_extract(comment, "(?<=#)\\d+")),
@@ -191,11 +210,16 @@ finalcs <- finalcs %>%
       grepl("^6 ?HR", comment, ignore.case = TRUE) ~ 
         paste0("T=6,", str_extract(comment, "(?<=#)\\d+")),
       
+      grepl("^9 ?HR # Freeze", comment, ignore.case = TRUE) ~ "T=9,3", #just for enoggera as 9hr rep 3 doesnt have a 3.. ALL "9HR # Freeze"... comments are replicate 3
+      
       grepl("^9 ?HR", comment, ignore.case = TRUE) ~ 
         paste0("T=9,", str_extract(comment, "(?<=#)\\d+")),
       
       grepl("^12 ?HR", comment, ignore.case = TRUE) ~ 
         paste0("T=12,", str_extract(comment, "(?<=#)\\d+")),
+      
+      # Specific exception for enoggera data because this code initially read as T=24,2
+      customer_id == 392595 ~ "T=48,2",
       
       grepl("^24 ?HR", comment, ignore.case = TRUE) ~ 
         paste0("T=24,", str_extract(comment, "(?<=#)\\d+")),
@@ -221,7 +245,7 @@ finalcs <- finalcs %>%
   )
 
 #re-order everything into chronological order 
-finalcs <- finalcs %>%
+finalenog <- finalenog %>%
   arrange( #keeps all the nutrient rows belonging to the sample sample desc tgt
     is.na(sample_desc), #identifies your samples where sample_desc is missing (NA)
     as.numeric(str_extract(sample_desc, "(?<=T=)\\d+")),
@@ -229,7 +253,7 @@ finalcs <- finalcs %>%
   )
 
 #reorder the columns to how i want it to look
-finalcs <- finalcs %>%
+finalenog <- finalenog %>%
   select(
     site,
     customer_id,
@@ -243,9 +267,10 @@ finalcs <- finalcs %>%
     result_operator
   )
 
-view(finalcs)
+view(finalenog)
 
-saveRDS(finalcs, "finalcs.rds")
+saveRDS(finalenog, "finalenog.rds")
+
 
 
 

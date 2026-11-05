@@ -1,11 +1,22 @@
+# ==========================================
+# 01_DATA CLEANING (Coochin Creek Spiked)
+# Nutrient Stability Trial
+# 
+# Purpose:
+# Import and clean raw nutrient datasets and create into desired dataframe.
+#
+# ==========================================
+
+rm(list = ls())
+
 library(tidyverse)
 library(ggplot2)
 library(readxl)
-install.packages("openxlsx")
 library(openxlsx)
 
+
 # Read in your data, change out the sites!
-file <- "26-0419-F-V2 (Yarraphinni).xlsx"
+file <- "raw data/26-0418-F-V2 (Coochin Spiked).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2
@@ -56,11 +67,13 @@ units <- results[10, ]
 results_data <- results %>%
   slice(11:n())
 
+view(results_data)
+
 #select columns i want
 results_clean <- results_data %>%
   select(
     customer_id = 7, #Customer ID = column 7
-    12:25 #Nutrient results start on column 12 till column 25
+    12:24 #Nutrient results start on column 12 till column 24
   )
 
 #R currently sees those columns as something like: X1 X2 X3, now give the nutrient columns their proper names.
@@ -70,7 +83,7 @@ view(results_clean)
 
 names(results_clean) <- c(
   "customer_id",
-  as.character(unlist(analytes[12:25]))
+  as.character(unlist(analytes[12:24]))
 )
 
 #double check
@@ -120,7 +133,7 @@ results_long <- results_long %>% #Pipe %>% -> Take my existing results_long data
 view(method_details)
 
 #keep row 10 onwards to row 16 which is the analytes i care about checking PQLs and uncertainty (takes away above header and all the other useless info above)
-  
+
 method_clean <- method_details %>%
   slice(10:16) %>%
   select(   #choose which columns you want to keep.
@@ -145,31 +158,17 @@ results_long <- results_long %>%
 
 #join together sheet 2 into the main dataframe called final
 
-finalyarra <- results_long %>%
+finalcs <- results_long %>%
   left_join(
     sample_info,
     by = "customer_id"
   )
 
-#reorder all the columns to the order you want
-finalyarra <- finalyarra %>%
-  select(
-    customer_id,
-    comment,
-    site,
-    component,
-    concentration,
-    unit,
-    uncertainty,
-    pql,
-    result_operator
-  )
-
 #add "site", and ensure all of these data points are associated with that site
 
-finalyarra <- finalyarra %>%
+finalcs <- finalcs %>%
   mutate(
-    site = "yarraphinni"
+    site = "coochinspike"
   )
 
 
@@ -178,26 +177,19 @@ finalyarra <- finalyarra %>%
 #this one will be site specific because the comments are inconsistent across the sheets!
 
 # Create a clean sample description based on the original comment 
-finalyarra <- finalyarra %>%
+finalcs <- finalcs %>%
   mutate(
     sample_desc = case_when(
       
       # QA/QC samples
       comment == "grab sample" ~ "Grab",
-      comment == "HM - FIELD BLANK" ~ "Field Blank",
-      grepl("20250919 bottle number E13815", comment, ignore.case = TRUE) ~ "Transport blank",
-      grepl("QC Spike 20250919 No:E11198", comment, ignore.case = TRUE) ~ "QC Spike",
-      grepl("DUPLICATE OF 391069", comment, ignore.case = TRUE) ~ "Duplicate (Only Yarra, Ignore)",
+      comment == "Field Blank. There is also a COO field blank 392503 in batch 9182." ~ "Field Blank",
       
-      # Holding time samples
-     #ignore.case in case any of the comments is Hr or HR or hr, it will ignore that casing across all comments!
-       #paste0 : Take "T=0," and stick the replicate number onto the end.. #str_extract is : Find a piece of text inside this string and extract it (eg 0HR #1, we want to extract out the #1).. (?<=#) is to find one or more digits that come immediately after #.. Look behind and make sure there is a # immediately before what we're looking for. This lets me pull out the "1" from "#1"... \\d means its a digit, "+" means one or more (so can be 1,2, or even 12)
-     
-     grepl("OHR", comment, ignore.case = TRUE) ~ 
-       paste0("T=0,", str_extract(comment, "(?<=#)\\d+")),
-     
-     grepl("^IHR", comment, ignore.case = TRUE) ~ #add the ^ before the Hr telling R, only start reading the comment FROM when you first see IHR
-       paste0("T=1,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
+      grepl("0HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=0,", str_extract(comment, "(?<=#)\\d+")),
+      
+      grepl("^1HR", comment, ignore.case = TRUE) ~ #add the ^ before the Hr telling R, only start reading the comment FROM when you first see IHR
+        paste0("T=1,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
       grepl("^2 ?HR", comment, ignore.case = TRUE) ~ 
         paste0("T=2,", str_extract(comment, "(?<=#)\\d+")),
@@ -238,7 +230,7 @@ finalyarra <- finalyarra %>%
   )
 
 #re-order everything into chronological order 
-finalyarra <- finalyarra %>%
+finalcs <- finalcs %>%
   arrange( #keeps all the nutrient rows belonging to the sample sample desc tgt
     is.na(sample_desc), #identifies your samples where sample_desc is missing (NA)
     as.numeric(str_extract(sample_desc, "(?<=T=)\\d+")),
@@ -246,7 +238,7 @@ finalyarra <- finalyarra %>%
   )
 
 #reorder the columns to how i want it to look
-finalyarra <- finalyarra %>%
+finalcs <- finalcs %>%
   select(
     site,
     customer_id,
@@ -260,6 +252,9 @@ finalyarra <- finalyarra %>%
     result_operator
   )
 
-view(finalyarra)
+view(finalcs)
+
+saveRDS(finalcs, "finalcs.rds")
+
 
 

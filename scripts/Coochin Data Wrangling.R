@@ -1,3 +1,12 @@
+# ==========================================
+# 01_DATA CLEANING (Coochin Creek)
+# Nutrient Stability Trial
+# 
+# Purpose:
+# Import and clean raw nutrient datasets and create into desired dataframe.
+#
+# ==========================================
+
 rm(list = ls())
 
 library(tidyverse)
@@ -7,7 +16,7 @@ library(openxlsx)
 
 
 # Read in your data, change out the sites!
-file <- "26-0410-F-V1 (Coochin).xlsx"
+file <- "raw data/26-0410-F-V1 (Coochin).xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2

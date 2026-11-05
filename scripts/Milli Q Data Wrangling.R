@@ -1,3 +1,12 @@
+# ==========================================
+# 01_DATA CLEANING (Milli Q)
+# Nutrient Stability Trial
+# 
+# Purpose:
+# Import and clean raw nutrient datasets and create into desired dataframe.
+#
+# ==========================================
+
 
 rm(list = ls())
 library(tidyverse)
@@ -6,7 +15,7 @@ library(readxl)
 library(openxlsx)
 
 # Read in your data, change out the sites!
-file <- "26-0411-F-V1 (Brisbane River).xlsx"
+file <- "raw data/26-0420-F-V1.xlsx"
 
 #colNames = FALSE is to ensure that R doesnt automatically see row 1 as the header.
 #read in sheet 2
@@ -30,18 +39,18 @@ method_details <- read.xlsx(
   colNames = FALSE
 )
 
-view(sample_details)
 
-#now pull out from sheet 2 which is sample details, the columns customer id and comment to add to my final dataframe
-sample_info <- sample_details %>%
-  select(
-    customer_id = 3,
-    comment = 12
-  ) %>%
-  slice(-(1:10)) %>% #Remove rows 1 through 10 (Keep rows 11 onwards. Row 10 = header) Remove the junk/header rows at the top
-  filter(!is.na(customer_id)) #Keep only rows where customer_id is NOT missing. Remove blank rows.
+#excel file for milli q is different so different code
 
-#check sheet 2 if this is the correct dataframe you want (in terms of info from sheet 2)
+# Pull customer ID and comments from Sheet 2
+sample_info <- tibble(
+  customer_id = sample_details[[3]],
+  comment = sample_details[[11]]
+) %>%
+  slice(11:n()) %>% #data starts on row 11
+  filter(!is.na(customer_id))
+
+# Check
 view(sample_info)
 
 #start working on sheet 3 which is Results CA
@@ -63,7 +72,7 @@ results_data <- results %>%
 results_clean <- results_data %>%
   select(
     customer_id = 7, #Customer ID = column 7
-    12:25 #Nutrient results start on column 12 till column 25
+    12:24 #Nutrient results start on column 12 till column 24
   )
 
 #R currently sees those columns as something like: X1 X2 X3, now give the nutrient columns their proper names.
@@ -73,7 +82,7 @@ view(results_clean)
 
 names(results_clean) <- c(
   "customer_id",
-  as.character(unlist(analytes[12:25]))
+  as.character(unlist(analytes[12:24]))
 )
 
 #double check
@@ -148,7 +157,7 @@ results_long <- results_long %>%
 
 #join together sheet 2 into the main dataframe called final
 
-finalbris <- results_long %>%
+finalmilliq <- results_long %>%
   left_join(
     sample_info,
     by = "customer_id"
@@ -156,12 +165,12 @@ finalbris <- results_long %>%
 
 #add "site", and ensure all of these data points are associated with that site
 
-finalbris <- finalbris %>%
+finalmilliq <- finalmilliq %>%
   mutate(
-    site = "brisbane river"
+    site = "milli q spiked"
   )
 
-finalbris %>%
+finalmilliq %>%
   select(customer_id, comment) %>%
   distinct() %>%
   view()
@@ -171,62 +180,48 @@ finalbris %>%
 #this one will be site specific because the comments are inconsistent across the sheets!
 
 # Create a clean sample description based on the original comment 
-finalbris <- finalbris %>%
+finalmilliq <- finalmilliq %>%
   mutate(
     sample_desc = case_when(
       
-      # QA/QC samples
-      comment == "Collected and processed at 1430130 by David Orr and Ben Woodward." ~ "Grab",
-      comment == "MilliQ to A. MilliQ to D filt to E. Collected by Ben Woodward." ~ "Field Blank",
-      grepl("ESP to Dutton Park to ESP", comment, ignore.case = TRUE) ~ "Transport blank",
-      grepl("QC Spike", comment, ignore.case = TRUE) ~ "QC Spike",
+      grepl("0HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=0,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      # Holding time samples
-      #ignore.case in case any of the comments is Hr or HR or hr, it will ignore that casing across all comments!
-      #paste0 : Take "T=0," and stick the replicate number onto the end.. #str_extract is : Find a piece of text inside this string and extract it (eg 0HR #1, we want to extract out the #1).. (?<=#) is to find one or more digits that come immediately after #.. Look behind and make sure there is a # immediately before what we're looking for. This lets me pull out the "1" from "#1"... \\d means its a digit, "+" means one or more (so can be 1,2, or even 12)
+      grepl("^1HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=1,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      #for brisbane river i need to add "number" bc comments are diff from other spread sheets
-      #do descending order so that 12 hrs --> doesnt become t=12
+      grepl("^2 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0( "T=2,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("2wks", comment, ignore.case = TRUE) ~ #changing it to hrs instead of text
-        paste0("T=336,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^3 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=3,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("4wks", comment, ignore.case = TRUE) ~ 
-        paste0("T=672,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^6 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=6,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("168 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=168,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^9 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=9,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("96 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=96,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^12 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=12,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
+    
+      grepl("^24 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=24,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("48 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=48,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^48 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=48,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("24 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=24,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^96 ?HR", comment, ignore.case = TRUE) ~
+        paste0("T=96,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("12 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=12,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^168 ?HR", comment, ignore.case = TRUE) ~ 
+        paste0("T=168,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("9 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=9,", str_extract(comment, "(?<=number )\\d+")),
+      grepl("^2 WEEKS", comment, ignore.case = TRUE) ~
+        paste0("T=336,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
-      grepl("6 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=6,", str_extract(comment, "(?<=number )\\d+")),
-      
-      grepl("3 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=3,", str_extract(comment, "(?<=number )\\d+")),
-      
-      grepl("2 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=2,", str_extract(comment, "(?<=number )\\d+")),
-      
-      grepl("1 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=1,", str_extract(comment, "(?<=number )\\d+")),
-      
-      grepl("0 ?HR", comment, ignore.case = TRUE) ~ 
-        paste0("T=0,", str_extract(comment, "(?<=number )\\d+")),
-      
+      grepl("^1 MONTH", comment, ignore.case = TRUE) ~ 
+        paste0("T=672,", as.numeric(str_extract(comment, "(?<=#)\\d+"))),
       
       # Anything not recognised
       TRUE ~ NA_character_
@@ -234,7 +229,7 @@ finalbris <- finalbris %>%
   )
 
 #re-order everything into chronological order 
-finalbris <- finalbris %>%
+finalmilliq <- finalmilliq %>%
   arrange( #keeps all the nutrient rows belonging to the sample sample desc tgt
     is.na(sample_desc), #identifies your samples where sample_desc is missing (NA)
     as.numeric(str_extract(sample_desc, "(?<=T=)\\d+")),
@@ -242,7 +237,7 @@ finalbris <- finalbris %>%
   )
 
 #reorder the columns to how i want it to look
-finalbris <- finalbris %>%
+finalmilliq <- finalmilliq %>%
   select(
     site,
     customer_id,
@@ -256,8 +251,8 @@ finalbris <- finalbris %>%
     result_operator
   )
 
-view(finalbris)
+view(finalmilliq)
 
-saveRDS(finalbris, "finalbris.rds")
+saveRDS(finalmilliq, "finalmilliq.rds")
 
 
